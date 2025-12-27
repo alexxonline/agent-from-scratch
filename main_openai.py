@@ -17,7 +17,7 @@ class Agent:
         params = {
             "model": self.model,
             "instructions": self.instructions,
-            "tools": [{"type": "function", "function": tool["definition"]} for tool in self.tools.values()],
+            "tools": [{"type": "function", **tool["definition"]} for tool_name, tool in self.tools.items()],
         }
         
         # Handle input - can be string or list of items
@@ -39,10 +39,8 @@ class Agent:
         # Check if there are function calls in the output
         function_calls = []
         for item in response.output:
-            if item.type == "message" and item.role == "assistant":
-                for content in item.content:
-                    if content.type == "function_call":
-                        function_calls.append(content)
+            if item.type == "function_call":
+                function_calls.append(item)
         
         if function_calls:
             # Execute function calls and prepare responses
@@ -63,11 +61,12 @@ class Agent:
                 # Add function response in the format expected by OpenAI
                 function_response_items.append({
                     "type": "function_call_output",
-                    "call_id": tool_call.id,
+                    "call_id": tool_call.call_id,
                     "output": str(result)
                 })
  
             # Continue the conversation with function results
+            # Only send the function outputs, previous context is in previous_response_id
             return self.run(function_response_items)
         
         return response
